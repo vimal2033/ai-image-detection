@@ -1,47 +1,42 @@
-import torch
-import torchvision
-from torchvision import transforms
+import numpy as np
+import tensorflow as tf
 from PIL import Image
-import torch.nn.functional as F
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+# load keras model
+model = tf.keras.models.load_model("models/final_model.keras")
 
-# model load
-model = torchvision.models.resnet18()
-model.fc = torch.nn.Linear(512,2)
-
-model.load_state_dict(torch.load("models/final_model.pth", map_location=device))
-
-model = model.to(device)
-model.eval()
-
-transform = transforms.Compose([
-    transforms.Resize((224,224)),
-    transforms.ToTensor()
-])
+IMG_SIZE = 224
 
 classes = ["Fake","Real"]
 
-def predict(image_path):
+def preprocess(image_path):
 
     img = Image.open(image_path).convert("RGB")
 
-    img = transform(img)
+    img = img.resize((IMG_SIZE, IMG_SIZE))
 
-    img = img.unsqueeze(0)
+    img = np.array(img)
 
-    img = img.to(device)
+    img = img / 255.0
 
-    with torch.no_grad():
+    img = np.expand_dims(img, axis=0)
 
-        output = model(img)
+    return img
 
-        probs = F.softmax(output, dim=1)
 
-        confidence, pred = torch.max(probs,1)
+def predict(image_path):
 
-    prediction = classes[pred.item()]
+    img = preprocess(image_path)
 
-    confidence = confidence.item() * 100
+    preds = model.predict(img)
 
-    return prediction, round(confidence,2)
+    # probability
+    probs = preds[0]
+
+    pred_index = np.argmax(probs)
+
+    confidence = probs[pred_index] * 100
+
+    prediction = classes[pred_index]
+
+    return prediction, round(float(confidence),2)

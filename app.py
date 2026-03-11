@@ -5,6 +5,9 @@ from predict import predict
 
 app = FastAPI()
 
+# ensure uploads folder exists
+os.makedirs("uploads", exist_ok=True)
+
 @app.post("/detect-image")
 async def detect_image(file: UploadFile):
 
